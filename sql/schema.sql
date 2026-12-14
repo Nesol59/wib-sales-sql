@@ -14,7 +14,10 @@ CREATE TABLE Purchases (
     purchaseId INTEGER PRIMARY KEY,
     userId INTEGER NOT NULL REFERENCES Users(userId),
     itemId INTEGER NOT NULL REFERENCES Items(itemId),
-    date TEXT NOT NULL
+    date TEXT NOT NULL CHECK (
+        length(date) = 10 AND date >= '0001-01-01'
+        AND date(date, '+0 days') IS date
+    )
 );
 
 CREATE INDEX purchases_by_date ON Purchases(date);
