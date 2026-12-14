@@ -34,3 +34,13 @@ class SalesTests(unittest.TestCase):
         self.db.execute("UPDATE Items SET price=1050 WHERE itemId=106")
         self.assertEqual(self.db.execute(
             "SELECT price FROM Items WHERE itemId=106").fetchone(), (1050,))
+
+    def test_ties(self):
+        self.db.execute("DELETE FROM Purchases")
+        self.db.execute("UPDATE Items SET price=10000")
+        for k in range(4):
+            self.db.execute("INSERT INTO Purchases VALUES (?,4,?,?)",
+                            (k, 104-k, f"2025-{k+4:02d}-01"))
+        self.assertEqual(self.rows("d_top"), [(i, 100, 25) for i in (101, 102, 103)])
+        self.assertEqual(self.rows("c_leader"), [(i, 100) for i in range(101, 105)])
+        self.assertEqual(len(self.rows("b_peak")), 4)

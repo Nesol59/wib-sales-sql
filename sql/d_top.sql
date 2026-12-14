@@ -8,5 +8,5 @@ WITH sales AS (
 SELECT itemId, total / 100.0 AS revenue_rub,
        ROUND(100.0 * total / NULLIF(SUM(total) OVER (), 0), 2) AS share_pct
 FROM sales
-ORDER BY total DESC
+ORDER BY total DESC, itemId ASC
 LIMIT 3;
