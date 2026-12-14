@@ -44,3 +44,56 @@ class SalesTests(unittest.TestCase):
         self.assertEqual(self.rows("d_top"), [(i, 100, 25) for i in (101, 102, 103)])
         self.assertEqual(self.rows("c_leader"), [(i, 100) for i in range(101, 105)])
         self.assertEqual(len(self.rows("b_peak")), 4)
+
+    def test_averages(self):
+        # 600 / (3 × 12) и 700 / (2 × 12). Активных пар пользователь-месяц 2 и 3.
+        self.assertEqual(self.rows("a_spending"), [
+            ("18–25", 3, 16.67, 300), ("26–35", 2, 29.17, 233.33)])
+
+    def test_peak_includes_age_35(self):
+        self.assertEqual(self.rows("b_peak"), [("2025-03", 700)])
+
+    def test_annual_shares(self):
+        self.assertEqual(self.rows("d_top"), [
+            (104, 800, 39.02), (103, 600, 29.27), (102, 400, 19.51)])
+        self.params = periods(2024, date(2026, 3, 31))
+        self.assertEqual(self.rows("d_top"), [(104, 400, 100)])
+
+    def test_rolling_dates(self):
+        self.assertEqual(self.rows("c_leader"), [(104, 400)])
+        self.db.executemany("INSERT INTO Purchases VALUES (?,1,103,?)", [
+            (12, "2025-03-31"), (13, "2025-04-01"),
+            (14, "2026-03-31"), (15, "2026-04-01")])
+        self.assertEqual(self.rows("c_leader"), [(103, 900)])
+        self.assertEqual(periods(2024, date(2024, 2, 29))["since"], "2023-03-01")
+
+    def test_no_purchases_and_no_users(self):
+        self.db.execute("DELETE FROM Purchases")
+        self.assertEqual(self.rows("a_spending"), [
+            ("18–25", 3, 0, None), ("26–35", 2, 0, None)])
+        for query in ("b_peak", "c_leader", "d_top"):
+            self.assertEqual(self.rows(query), [])
+        self.db.execute("DELETE FROM Users")
+        self.assertEqual(self.rows("a_spending"), [
+            ("18–25", 0, None, None), ("26–35", 0, None, None)])
+
+    def test_free_products(self):
+        self.db.execute("DELETE FROM Purchases")
+        self.db.execute("UPDATE Items SET price=0")
+        self.db.execute("INSERT INTO Purchases VALUES (1,1,101,'2025-12-31')")
+        self.assertEqual(self.rows("d_top"), [(101, 0, None)])
+
+    def test_invalid_data(self):
+        for sql in ("INSERT INTO Users VALUES (8,-1)",
+                    "INSERT INTO Users VALUES (8,21.5)",
+                    "INSERT INTO Items VALUES (106,-100)",
+                    "INSERT INTO Purchases VALUES (12,99,101,'2025-01-01')",
+                    "INSERT INTO Purchases VALUES (12,1,999,'2025-01-01')",
+                    "INSERT INTO Purchases VALUES (1,1,101,'2025-01-01')"):
+            with self.subTest(sql=sql), self.assertRaises(sqlite3.IntegrityError):
+                self.db.execute(sql)
+
+    def test_invalid_period(self):
+        for year in (0, 9999):
+            with self.assertRaises(ValueError):
+                periods(year, date(2026, 1, 1))
