@@ -21,3 +21,16 @@ class SalesTests(unittest.TestCase):
                 self.db.execute("INSERT INTO Purchases VALUES (12,1,104,?)", (value,))
         self.db.execute("INSERT INTO Purchases VALUES (12,1,104,'2024-02-29')")
         self.assertEqual(self.rows("d_top")[0][1], 800)
+
+    def test_price_after_sale(self):
+        for sql in ("UPDATE Items SET price=1 WHERE itemId=104",
+                    "INSERT OR REPLACE INTO Items VALUES (104,1)"):
+            with self.subTest(sql=sql), self.assertRaises(sqlite3.IntegrityError):
+                self.db.execute(sql)
+        self.assertEqual(self.rows("d_top")[0], (104, 800, 39.02))
+
+    def test_price_before_sale(self):
+        self.db.execute("INSERT INTO Items VALUES (106,0)")
+        self.db.execute("UPDATE Items SET price=1050 WHERE itemId=106")
+        self.assertEqual(self.db.execute(
+            "SELECT price FROM Items WHERE itemId=106").fetchone(), (1050,))

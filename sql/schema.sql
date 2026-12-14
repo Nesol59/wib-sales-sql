@@ -21,3 +21,21 @@ CREATE TABLE Purchases (
 );
 
 CREATE INDEX purchases_by_date ON Purchases(date);
+CREATE INDEX purchases_by_item ON Purchases(itemId);
+
+-- В исходной схеме нет цены сделки. После первой продажи цена фиксируется.
+CREATE TRIGGER fixed_price_update BEFORE UPDATE OF price ON Items
+WHEN NEW.price <> OLD.price
+     AND EXISTS (SELECT 1 FROM Purchases WHERE itemId = OLD.itemId)
+BEGIN
+    SELECT RAISE(ABORT, 'Цена проданного товара зафиксирована');
+END;
+
+CREATE TRIGGER fixed_price_replace BEFORE INSERT ON Items
+WHEN EXISTS (
+    SELECT 1 FROM Items i JOIN Purchases p USING (itemId)
+    WHERE i.itemId = NEW.itemId AND i.price <> NEW.price
+)
+BEGIN
+    SELECT RAISE(ABORT, 'Цена проданного товара зафиксирована');
+END;
